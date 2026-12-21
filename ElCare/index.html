@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home devices through the day</title>
+<meta name="claude:search" content="A top-down 3D simulation of a roofless house where lights and appliances switch on and off over a daily schedule, with a device list, a time slider and a sun and moon arc.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap');
+:root{color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17212b;--mute:#647282;--hi:#ffe3a6;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10171f;--card:#18222d;--ink:#e8eef4;--mute:#93a3b3;--hi:#4a3b17}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10171f;--card:#18222d;--ink:#e8eef4;--mute:#93a3b3;--hi:#4a3b17}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Outfit,system-ui,sans-serif}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:12px}
+#view{flex:3 1 520px;position:relative;height:min(92vh,820px);min-height:360px;border-radius:12px;overflow:hidden}
+canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-50%);font-size:11px;padding:1px 6px;border-radius:4px;background:#0c121a99;color:#fff;white-space:nowrap}
+.dev{display:none;background:#ffc14d;color:#221600}.dev.on{display:block}
+aside{flex:1 1 260px;background:var(--card);border-radius:12px;padding:16px}
+svg{width:100%;display:block}
+#time{font-size:38px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+#act{text-align:center;font-size:18px;margin-bottom:10px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+#list div{display:flex;justify-content:space-between;padding:4px 8px;border-radius:6px;color:var(--mute)}#list div.on{background:var(--hi);color:var(--ink)}
+#pause{width:100%;margin-top:10px;padding:8px;border:1px solid var(--mute);border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+<div id="view"></div>
+<aside>
+<svg viewBox="0 0 240 135" role="img" aria-label="Sun and moon position">
+<path d="M20 120A100 100 0 0 1 220 120" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="3 6"/>
+<path d="M8 120H232" stroke="var(--mute)"/><g id="orb"></g></svg>
+<div id="time"></div><div id="act" aria-live="polite"></div>
+<input id="seek" type="range" min="0" max="23.9" step="0.1" aria-label="Time of day" style="width:100%"><div id="list"></div>
+<button id="pause">Pause</button>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),view=$('view');
+const scene=new THREE.Scene();scene.background=new THREE.Color();
+const cam=new THREE.OrthographicCamera(-9,9,8,-8,.1,100);
+cam.position.set(0,30,1.7);cam.up.set(0,0,-1);cam.lookAt(0,0,1.7);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(ren.domElement);
+const amb=new THREE.AmbientLight(0xffffff,.6),sun=new THREE.DirectionalLight(0xffffff,.4);scene.add(amb,sun);
+function add(geo,c,x,y,z,p=scene){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+const box=(w,h,d,c,x,z,y=h/2,p)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,p);
+const cyl=(r,h,c,x,z,y=h/2,p)=>add(new THREE.CylinderGeometry(r,r,h,24),c,x,y,z,p);
+// floors and garden
+box(16.4,.1,4,0x6f9a55,0,7.5,-.08);box(1.6,.1,4,0xcabfa8,-2.2,7.5,-.06);
+[[9,0xb98f66,-3.5,-2.75],[7,0x9fc3cc,4.5,-2.75],[9,0xc4a57f,-3.5,2.75],[7,0xd8d3c4,4.5,2.75]].forEach(([w,c,x,z])=>box(w,.1,5.5,c,x,z,-.05));
+[[-6,7],[-5,8.3],[4,7.6],[6,6.8]].forEach(([x,z])=>cyl(.6,.5,0x3f6b35,x,z));
+[[-8,-5.5,8,-5.5],[-8,5.5,-3,5.5],[-1.4,5.5,8,5.5],[-8,-5.5,-8,5.5],[8,-5.5,8,5.5],[-8,0,-2,0],[-.4,0,3,0],[4.6,0,8,0],[1,-5.5,1,0],[1,0,1,2],[1,3.8,1,5.5]]
+.forEach(([a,b,c,d])=>box(Math.abs(c-a)+.2,1,Math.abs(d-b)+.2,0x3d4652,(a+c)/2,(b+d)/2));
+// furniture: bed, pillow, chair, side tables, sofa, tv stand, bath, toilet, counter, dining table
+box(2.6,.5,3,0x7a8fb8,-5.8,-2.9);box(2,.2,.6,0xf2f2f2,-5.8,-4,.6);box(1,.5,1,0x8c5a6b,-.2,-4.3);
+box(1,.6,.8,0x6e4f37,-7.3,-4.7);box(1,.6,.8,0x6e4f37,-7.3,-.9);
+box(1.2,.5,3,0x5f8a6e,-3.6,2.8);box(.4,.9,3,0x47705a,-2.9,2.8);box(.6,.5,2.6,0x6e4f37,-7.5,2.8);
+box(3,.5,1.6,0xffffff,6.3,-4.4);cyl(.4,.5,0xffffff,2.2,-4.6);box(5,.7,.9,0x8b7b6b,5,4.8);box(1.6,.6,1.2,0xa9744a,3,2);box(.7,.4,.7,0x6e4f37,3,3.3);
+[['Bedroom',-3.5,-5],['Bathroom',4.5,-5],['Living room',-5,.6],['Kitchen',6,.6],['Garden',1,8]].forEach(a=>label(...a,'tag'));
+function label(text,x,z,cls){const e=document.createElement('div');e.className=cls;e.textContent=text;e.p=new THREE.Vector3(x,1,z);view.appendChild(e);return e}
+// devices
+const D={};
+function dev(id,name,x,z,mesh,color,light){const e=label(name,x,z-.7,'tag dev');let l;
+ if(light){l=new THREE.PointLight(color,0,7,2);l.position.set(x,2,z);scene.add(l)}
+ const row=document.createElement('div');row.innerHTML=`<span>${name}</span><b>Off</b>`;$('list').appendChild(row);
+ D[id]=on=>{mesh.material.emissive.setHex(on?color:0);e.classList.toggle('on',on);row.classList.toggle('on',on);row.lastChild.textContent=on?'On':'Off';if(l)l.intensity=on?light:0}}
+const ball=(x,z)=>add(new THREE.SphereGeometry(.25,16,10),0xcccccc,x,1.6,z);
+dev('bed','Bedroom light',-3.5,-2.8,ball(-3.5,-2.8),0xffb648,1.3);
+dev('kit','Kitchen light',4.5,2.6,ball(4.5,2.6),0xffb648,1.3);
+dev('bath','Bathroom light',4.5,-2.6,ball(4.5,-2.6),0xffb648,1.3);
+dev('liv','Living light',-4,1.2,ball(-4,1.2),0xffb648,1.2);
+dev('lamp','Lamp',-7.3,-4.6,ball(-7.3,-4.7),0xffb648,1);
+dev('tv','TV',-7.5,2.8,box(.3,.8,2.2,0x111418,-7.5,2.8,.9),0x3aa0ff,1);
+dev('stove','Stove',7.1,1.4,box(1.1,.8,1.3,0x555d66,7.2,1.4),0xc0300c);
+dev('fridge','Fridge open',7.1,4.5,box(1.1,1.3,1.2,0xdfe6ec,7.2,4.6),0x66ccff);
+dev('kettle','Kettle',3.4,4.8,cyl(.3,.5,0xc0c8d0,3.4,4.8,.95),0xd9461f);
+dev('charge','Phone charger',-7.3,-.9,box(.3,.1,.55,0x222222,-7.3,-.9,.66),0x1f9a55);
+dev('fan','Fan',-1,-2.3,cyl(.2,.2,0x333333,-1,-2.3,1.5),0x2a6655);
+const rotor=new THREE.Group();rotor.position.set(-1,1.5,-2.3);scene.add(rotor);
+for(let i=0;i<3;i++){const g=new THREE.Group();g.rotation.y=i*2.094;rotor.add(g);box(1,.05,.3,0xe5e9ee,.6,0,0,g)}
+// schedule: [hour, devices that are on]
+const R=[[0,'fan charge'],[2,'bath'],[2.5,'fan charge'],[6,'bed'],[6.5,'bath'],[7,'kit kettle'],[7.5,'kit'],[8,''],[9,'tv'],
+[10.5,'fridge'],[11,'lamp'],[12,'kit stove'],[13,'kit'],[13.5,'bath'],[14,'fan'],[16,'kettle'],[16.5,''],[17.5,'tv liv'],
+[19,'kit stove'],[20,'kit'],[20.5,'tv liv'],[21.5,'bath'],[22,'lamp charge'],[22.5,'fan charge']];
+const fmt=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');
+const night=new THREE.Color(0x070d1c),noon=new THREE.Color(0x9fcdf0),dusk=new THREE.Color(0xe08a5a);
+let t=6,paused=false,last,isDay;
+function step(dt){
+ t=(t+dt/10)%24;
+ let i=R.length-1;while(R[i][0]>t)i--;
+ const on=R[i][1].split(' ');for(const k in D)D[k](on.includes(k));
+ const n=on.filter(Boolean).length;$('act').textContent=n+(n===1?' device on':' devices on');
+ if(on.includes('fan'))rotor.rotation.y+=dt*9;
+ $('seek').value=t}
+function sky(){const day=t>=6&&t<18,a=Math.PI*(1-((t+18)%12)/12),e=Math.sin((t-6)/12*Math.PI),l=Math.min(1,Math.max(0,e*2+.3));
+ if(day!==isDay){isDay=day;$('orb').innerHTML=day?'<circle r="12" fill="#ffb300"/>':'<path d="M3-13A13 13 0 1 0 13 5 11 11 0 0 1 3-13Z" fill="#9fb4d8"/>'}
+ $('orb').setAttribute('transform',`translate(${120+100*Math.cos(a)} ${120-100*Math.sin(a)})`);
+ amb.intensity=.25+.45*l;amb.color.setHex(day?0xffffff:0x8899cc);sun.intensity=.45*l;sun.position.set(Math.cos(a)*10,8,3);
+ scene.background.copy(night).lerp(noon,l).lerp(dusk,Math.max(0,1-Math.abs(e)*3)*.6);$('time').textContent=fmt(t)}
+let W=1,H=1;
+function place(el){const v=el.p.clone().project(cam);el.style.left=(v.x+1)/2*W+'px';el.style.top=(1-v.y)/2*H+'px'}
+function resize(){W=view.clientWidth;H=view.clientHeight;const a=W/H,h=Math.max(7.7,8.5/a);
+ Object.assign(cam,{left:-h*a,right:h*a,top:h,bottom:-h});cam.updateProjectionMatrix();cam.updateMatrixWorld();ren.setSize(W,H);view.querySelectorAll('.tag').forEach(place)}
+new ResizeObserver(resize).observe(view);resize();
+$('seek').oninput=e=>{t=+e.target.value};
+$('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Play':'Pause'};
+function frame(ms){requestAnimationFrame(frame);const dt=Math.min((ms-(last??ms))/1000,.1);last=ms;
+ step(paused?0:dt);
+ sky();ren.render(scene,cam)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
